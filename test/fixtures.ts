@@ -108,6 +108,56 @@ export const semanticScholarJson = {
   ],
 }
 
+export const europePmcJatsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.0 20130225//EN" "JATS-journalpublishing1.dtd">
+<article article-type="research-article" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <front>
+    <article-meta>
+      <title-group>
+        <article-title>Example open-access article</article-title>
+      </title-group>
+      <permissions>
+        <license license-type="open-access" xlink:href="http://creativecommons.org/licenses/by/4.0/">
+          <license-p>This is an open access article under the CC BY 4.0 license.</license-p>
+        </license>
+      </permissions>
+      <abstract>
+        <title>Abstract</title>
+        <p>Background sentence.</p>
+        <sec>
+          <title>Objective</title>
+          <p>Objective sentence.</p>
+        </sec>
+      </abstract>
+    </article-meta>
+  </front>
+  <body>
+    <sec>
+      <title>Introduction</title>
+      <p>Introduction paragraph.</p>
+      <sec>
+        <title>Context</title>
+        <p>Context paragraph.</p>
+      </sec>
+    </sec>
+    <sec>
+      <title>Methods</title>
+      <p>Methods paragraph.</p>
+    </sec>
+    <sec>
+      <title>References</title>
+      <ref-list>
+        <ref><label>1</label><mixed-citation>Author A. Paper one.</mixed-citation></ref>
+      </ref-list>
+    </sec>
+  </body>
+  <back>
+    <ref-list>
+      <ref><label>2</label><mixed-citation>Author B. Paper two.</mixed-citation></ref>
+    </ref-list>
+  </back>
+</article>`
+
 export const arxivXml = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
   <entry>

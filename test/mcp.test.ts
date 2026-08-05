@@ -1,11 +1,17 @@
 import assert from "node:assert/strict"
+import { mkdtemp, rm } from "node:fs/promises"
+import { join } from "node:path"
 import test from "node:test"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { europePmcJatsXml } from "./fixtures.js"
+import { HistoryStore } from "../src/history.js"
+import { HttpClient } from "../src/http.js"
 import { createLiteratureServer } from "../src/server.js"
+import { LiteratureSearchService } from "../src/service.js"
 import type { LiteratureProvider } from "../src/types.js"
 
-test("MCP server registers exactly the two required tools", async () => {
+test("MCP server registers exactly the three required tools", async () => {
   const exactBoundaryAbstract = "a".repeat(3_000)
   const provider: LiteratureProvider = {
     id: "pubmed",
@@ -30,7 +36,7 @@ test("MCP server registers exactly the two required tools", async () => {
     const tools = await client.listTools()
     assert.deepEqual(
       tools.tools.map((tool) => tool.name).sort(),
-      ["literature_search", "literature_sources"],
+      ["literature_get_fulltext", "literature_search", "literature_sources"],
     )
     const searchTool = tools.tools.find((tool) => tool.name === "literature_search")
     assert.deepEqual(searchTool?.annotations, {
@@ -48,6 +54,25 @@ test("MCP server registers exactly the two required tools", async () => {
       description: "Maximum characters returned for each abstract or summary",
     })
 
+    const fulltextTool = tools.tools.find((tool) => tool.name === "literature_get_fulltext")
+    assert.deepEqual(fulltextTool?.annotations, {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    })
+    const fulltextProperties = (fulltextTool?.inputSchema as { properties?: Record<string, any> } | undefined)?.properties
+    assert.deepEqual(fulltextProperties?.max_chars, {
+      type: "integer",
+      minimum: 1_000,
+      maximum: 1_000_000,
+      default: 100_000,
+      description: "Maximum characters in the joined full_text string; sections and abstract are returned in full",
+    })
+    for (const field of ["pmcid", "pmid", "doi"]) {
+      assert.equal((fulltextProperties?.[field] as { type?: string } | undefined)?.type, "string")
+    }
+
     const sources = await client.callTool({ name: "literature_sources", arguments: {} })
     assert.equal(sources.isError, undefined)
     assert.equal((sources.structuredContent as { count?: number } | undefined)?.count, 1)
@@ -61,5 +86,32 @@ test("MCP server registers exactly the two required tools", async () => {
   } finally {
     await client.close()
     await server.close()
+  }
+})
+
+test("MCP literature_get_fulltext returns structured full text through the transport", async () => {
+  const directory = await mkdtemp(join(process.cwd(), ".test-mcp-fulltext-"))
+  const service = new LiteratureSearchService({
+    http: new HttpClient({ fetch: async () => new Response(europePmcJatsXml, { status: 200 }) }),
+    history: new HistoryStore({ path: join(directory, "history.jsonl") }),
+  })
+  const server = createLiteratureServer({ service })
+  const client = new Client({ name: "test-client", version: "1.1.1" }, { capabilities: {} })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  try {
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+    const ok = await client.callTool({ name: "literature_get_fulltext", arguments: { pmcid: "PMC999" } })
+    assert.equal(ok.isError, undefined)
+    const content = ok.structuredContent as { status?: string; title?: string; sections?: unknown[] }
+    assert.equal(content.status, "ok")
+    assert.equal(content.title, "Example open-access article")
+    assert.ok(Array.isArray(content.sections) && content.sections.length === 3)
+
+    const missing = await client.callTool({ name: "literature_get_fulltext", arguments: {} })
+    assert.equal(missing.isError, true)
+  } finally {
+    await client.close()
+    await server.close()
+    await rm(directory, { recursive: true, force: true })
   }
 })

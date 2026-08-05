@@ -6,10 +6,11 @@ For ZIP packaging, recipient installation, Claude Code registration, permissions
 
 ## MCP tools
 
-The server registers exactly two tools:
+The server registers exactly three tools:
 
 - `literature_search` — search selected providers or all providers by default.
 - `literature_sources` — list supported providers, limitations, and whether optional environment variables are configured.
+- `literature_get_fulltext` — fetch open-access full text from Europe PMC (PMC Open Access subset) for a paper identified by `pmcid`, `pmid`, or `doi`, returning title, abstract, structured sections, a joined plain-text `full_text`, and metadata.
 
 `literature_search` accepts:
 
@@ -23,7 +24,18 @@ The server registers exactly two tools:
 | `open_access` | boolean | unset | Require positive open-access or PDF evidence. |
 | `abstract_max_chars` | integer 1–3000 | `3000` | Maximum characters returned for each provider-supplied abstract or summary. |
 
-Results include title, cleaned provider-supplied abstracts or summaries capped at `abstract_max_chars`, normalized identifiers, canonical/PDF URLs, year, authors and venue when available, reciprocal-rank score, source evidence, and per-source statuses. The server does not download full text, fetch citation graphs, or retrieve references/citations.
+Results include title, cleaned provider-supplied abstracts or summaries capped at `abstract_max_chars`, normalized identifiers, canonical/PDF URLs, year, authors and venue when available, reciprocal-rank score, source evidence, and per-source statuses. `literature_search` never downloads full text, fetches citation graphs, or retrieves references/citations. Open-access full text is available through the separate `literature_get_fulltext` tool (Europe PMC OA subset only; input `pmcid`/`pmid`/`doi`; output title, abstract, structured sections, and a joined plain-text `full_text` capped by `max_chars`).
+
+`literature_get_fulltext` accepts:
+
+| Input | Type | Default | Notes |
+|---|---|---:|---|
+| `pmcid` | string | unset | PubMed Central identifier (e.g. `PMC1234567`); at least one of `pmcid`/`pmid`/`doi` is required. |
+| `pmid` | string | unset | PubMed identifier; resolved to a PMCID via Europe PMC search. |
+| `doi` | string | unset | DOI; resolved to a PMCID via Europe PMC search. |
+| `max_chars` | integer 1000–1000000 | `100000` | Maximum characters in the joined `full_text` string; `sections` and `abstract` are returned in full. |
+
+Papers without open-access full text in Europe PMC return a structured `status: "not_found"` with empty content; transport or server failures return `status: "error"` with a sanitized `error` detail. Full text is never persisted to search history.
 
 ## Requirements and commands
 

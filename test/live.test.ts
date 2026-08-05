@@ -22,3 +22,20 @@ test("live Crossref smoke search", { skip: !enabled }, async () => {
     await rm(historyPath, { force: true })
   }
 })
+
+test("live Europe PMC full text smoke (verified open-access PMCID)", { skip: !enabled }, async () => {
+  const historyPath = join(process.cwd(), ".test-live-fulltext-history.jsonl")
+  try {
+    const service = new LiteratureSearchService({
+      history: new HistoryStore({ path: historyPath }),
+    })
+    const response = await service.fetchFullText({ pmcid: "PMC12900525" })
+    assert.equal(response.status, "ok")
+    assert.ok(response.title !== undefined && response.title.length > 0)
+    assert.ok(response.sections.length > 0)
+    assert.ok(response.full_text.length > 0)
+    assert.equal(response.truncated, false)
+  } finally {
+    await rm(historyPath, { force: true })
+  }
+})

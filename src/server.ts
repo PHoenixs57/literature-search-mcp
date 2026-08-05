@@ -3,6 +3,11 @@ import { pathToFileURL } from "node:url"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import * as z from "zod/v4"
+import {
+  DEFAULT_FULLTEXT_MAX_CHARS,
+  MAX_FULLTEXT_MAX_CHARS,
+  MIN_FULLTEXT_MAX_CHARS,
+} from "./fulltext.js"
 import { sourceCatalog } from "./providers/index.js"
 import { LiteratureSearchService } from "./service.js"
 import { MAX_ABSTRACT_MAX_CHARS } from "./normalize.js"
@@ -18,7 +23,7 @@ export interface LiteratureServerOptions {
 
 export function createLiteratureServer(options: LiteratureServerOptions = {}): McpServer {
   const service = options.service ?? new LiteratureSearchService({ providers: options.providers })
-  const server = new McpServer({ name: "literature-search-mcp", version: "1.1.1" })
+  const server = new McpServer({ name: "literature-search-mcp", version: "1.2.0" })
 
   server.registerTool(
     "literature_search",
@@ -76,6 +81,43 @@ export function createLiteratureServer(options: LiteratureServerOptions = {}): M
       return {
         content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
         structuredContent: response,
+      }
+    },
+  )
+
+  server.registerTool(
+    "literature_get_fulltext",
+    {
+      title: "Fetch open-access full text",
+      description:
+        "Fetch open-access full text from Europe PMC (PMC Open Access subset) for a paper identified by at least one of pmcid, pmid, or doi. Returns title, abstract, structured sections, a joined plain-text full_text, and metadata (identifiers, source, url, license, word/character counts, truncated flag). Papers without open-access full text return a structured status of \"not_found\".",
+      inputSchema: {
+        pmcid: z.string().optional().describe("PubMed Central identifier, e.g. PMC1234567"),
+        pmid: z.string().optional().describe("PubMed identifier"),
+        doi: z.string().optional().describe("Digital Object Identifier"),
+        max_chars: z
+          .number()
+          .int()
+          .min(MIN_FULLTEXT_MAX_CHARS)
+          .max(MAX_FULLTEXT_MAX_CHARS)
+          .default(DEFAULT_FULLTEXT_MAX_CHARS)
+          .describe("Maximum characters in the joined full_text string; sections and abstract are returned in full"),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (input, extra) => {
+      if (!input.pmcid && !input.pmid && !input.doi) {
+        throw new Error("Provide at least one of pmcid, pmid, doi")
+      }
+      const response = await service.fetchFullText(input, extra.signal)
+      return {
+        content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
+        structuredContent: { ...response },
       }
     },
   )

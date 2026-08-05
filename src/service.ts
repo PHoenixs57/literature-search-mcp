@@ -1,11 +1,18 @@
 import { deduplicateAndFuse } from "./aggregate.js"
+import {
+  buildFullText,
+  DEFAULT_FULLTEXT_MAX_CHARS,
+  fetchFullTextXml,
+  MAX_FULLTEXT_MAX_CHARS,
+  MIN_FULLTEXT_MAX_CHARS,
+} from "./fulltext.js"
 import { HistoryStore } from "./history.js"
 import { HttpClient, sanitizedError } from "./http.js"
 import { providers as defaultProviders } from "./providers/index.js"
 import { applyCommonFilters } from "./providers/common.js"
-import { DEFAULT_ABSTRACT_MAX_CHARS, MAX_ABSTRACT_MAX_CHARS, truncate } from "./normalize.js"
+import { compact, DEFAULT_ABSTRACT_MAX_CHARS, MAX_ABSTRACT_MAX_CHARS, normalizeDoi, normalizePmcid, normalizePmid, truncate } from "./normalize.js"
 import { SOURCE_ORDER } from "./types.js"
-import type { LiteratureProvider, SearchInput, SearchResponse, SourceId, SourceStatus } from "./types.js"
+import type { FullTextInput, FullTextResponse, Identifiers, LiteratureProvider, SearchInput, SearchResponse, SourceId, SourceStatus } from "./types.js"
 
 export interface SearchServiceOptions {
   providers?: LiteratureProvider[]
@@ -94,6 +101,75 @@ export class LiteratureSearchService {
     await this.history.append(response)
     return response
   }
+
+  async fetchFullText(raw: Partial<FullTextInput>, signal?: AbortSignal): Promise<FullTextResponse> {
+    const input = normalizeFullTextInput(raw)
+    const identifiers = () => compact({ pmcid: input.pmcid, pmid: input.pmid, doi: input.doi }) as Identifiers
+    try {
+      const result = await fetchFullTextXml(this.http, input, signal)
+      if (!result.ok) {
+        return {
+          status: "not_found",
+          sections: [],
+          full_text: "",
+          identifiers: result.identifiers,
+          source: "europepmc",
+          url: result.url,
+          word_count: 0,
+          character_count: 0,
+          truncated: false,
+          max_chars: input.max_chars,
+        }
+      }
+      const parsed = result.parsed
+      if (!parsed) throw new Error("full text parser returned no content")
+      const { full_text, truncated } = buildFullText(parsed, input.max_chars)
+      return {
+        status: "ok",
+        title: parsed.title,
+        abstract: parsed.abstract,
+        sections: parsed.sections,
+        full_text,
+        identifiers: result.identifiers,
+        source: "europepmc",
+        url: result.url,
+        license: parsed.license,
+        word_count: full_text.split(/\s+/).filter(Boolean).length,
+        character_count: Array.from(full_text).length,
+        truncated,
+        max_chars: input.max_chars,
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error
+      const detail = sanitizedError(error)
+      return {
+        status: "error",
+        sections: [],
+        full_text: "",
+        identifiers: identifiers(),
+        source: "europepmc",
+        word_count: 0,
+        character_count: 0,
+        truncated: false,
+        max_chars: input.max_chars,
+        error: detail,
+      }
+    }
+  }
+}
+
+export function normalizeFullTextInput(raw: Partial<FullTextInput>): FullTextInput & { max_chars: number } {
+  const pmcid = normalizePmcid(raw.pmcid)
+  const pmid = normalizePmid(raw.pmid)
+  const doi = normalizeDoi(raw.doi)
+  if (pmcid === undefined && pmid === undefined && doi === undefined) {
+    throw new Error("Provide at least one of pmcid, pmid, doi")
+  }
+  const max_chars = raw.max_chars ?? DEFAULT_FULLTEXT_MAX_CHARS
+  if (!Number.isInteger(max_chars) || max_chars < MIN_FULLTEXT_MAX_CHARS || max_chars > MAX_FULLTEXT_MAX_CHARS) {
+    throw new Error(`max_chars must be an integer between ${MIN_FULLTEXT_MAX_CHARS} and ${MAX_FULLTEXT_MAX_CHARS}`)
+  }
+  return { pmcid, pmid, doi, max_chars }
 }
 
 export function normalizeInput(raw: Partial<SearchInput> & Pick<SearchInput, "query">): SearchInput {

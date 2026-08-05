@@ -116,3 +116,39 @@ export interface SourceCatalogEntry {
   credentials: string[]
   notes?: string
 }
+
+export interface FullTextInput {
+  pmcid?: string
+  pmid?: string
+  doi?: string
+  max_chars?: number
+}
+
+export interface FullTextSection {
+  heading: string
+  text: string
+}
+
+export interface FullTextResponse {
+  /** Structured outcome: ok | not_found | error. "not_found" means the paper has no open-access full text in Europe PMC. */
+  status: "ok" | "not_found" | "error"
+  title?: string
+  abstract?: string
+  sections: FullTextSection[]
+  /** Plain-text document: abstract + sections joined, capped at max_chars on a word boundary. */
+  full_text: string
+  identifiers: Identifiers
+  source: "europepmc"
+  url?: string
+  license?: string
+  word_count: number
+  character_count: number
+  truncated: boolean
+  max_chars: number
+  error?: {
+    type: string
+    message: string
+    status?: number
+    retryable: boolean
+  }
+}

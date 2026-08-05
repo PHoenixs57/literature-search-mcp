@@ -6,12 +6,13 @@
 
 ## 1. 功能概览
 
-这个 MCP 通过 stdio 向 Claude Code 提供两个工具：
+这个 MCP 通过 stdio 向 Claude Code 提供三个工具：
 
 - `literature_search`：并行检索并聚合 PubMed、Europe PMC、bioRxiv/medRxiv、Crossref、OpenAlex、Semantic Scholar 和 arXiv。
 - `literature_sources`：列出来源能力、局限和可选凭据状态。
+- `literature_get_fulltext`：根据 `pmcid`/`pmid`/`doi` 从 Europe PMC 开放获取子集获取全文，返回标题、摘要、结构化分区和拼接的纯文本 `full_text`。
 
-它返回论文元数据、标识符以及来源提供的摘要或摘要总结；每条摘要默认最多 3000 个字符，也可以通过 `abstract_max_chars` 请求更短的结果。它不下载全文，也不遍历引用网络。
+`literature_search` 返回论文元数据、标识符以及来源提供的摘要或摘要总结；每条摘要默认最多 3000 个字符，也可以通过 `abstract_max_chars` 请求更短的结果。它不下载全文，也不遍历引用网络——全文需通过 `literature_get_fulltext` 获取（仅限 Europe PMC 开放获取，无 OA 全文时返回结构化 `not_found`）。
 
 ## 2. 接收者的环境要求
 

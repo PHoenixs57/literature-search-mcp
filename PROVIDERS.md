@@ -1,6 +1,8 @@
 # Literature providers
 
-The server uses public metadata/search APIs and returns metadata plus cleaned provider-supplied abstracts or summaries, capped at 3,000 characters by default (or the requested `abstract_max_chars`). It does not download article full text, traverse citation graphs, or fetch cited/reference records.
+The server uses public metadata/search APIs and returns metadata plus cleaned provider-supplied abstracts or summaries, capped at 3,000 characters by default (or the requested `abstract_max_chars`). `literature_search` never downloads article full text, traverses citation graphs, or fetches cited/reference records.
+
+Open-access full text is available through the separate `literature_get_fulltext` tool, which uses Europe PMC only. The Europe PMC REST `fullTextXML` method is PMCID-keyed: the bare `{base}/{pmcid}/fullTextXML` form works, while `{base}/{source}/{id}` (source `MED`/`PMC`/`DOI`) returns 404 for every article. A supplied `pmid` or `doi` is first resolved to a PMCID via the search API (`EXT_ID:{pmid} AND SRC:MED` / `DOI:"{doi}"`). Articles without open-access full text, or identifiers that resolve to no PMCID, return a structured `not_found` status.
 
 | Source ID | API | Search and filtering notes | Optional configuration |
 |---|---|---|---|
