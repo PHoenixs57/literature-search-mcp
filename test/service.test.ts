@@ -72,7 +72,7 @@ test("search service preserves fixed source order, partial failures, and common 
 test("service preserves the longest abstract through fusion and caps final output", async () => {
   await withHistory(async (history) => {
     const shorter = "shortest source abstract"
-    const longer = "long source abstract " + "detail ".repeat(300)
+    const longer = "a".repeat(3_000)
     const service = new LiteratureSearchService({
       history,
       providers: [
@@ -87,7 +87,8 @@ test("service preserves the longest abstract through fusion and caps final outpu
 
     const response = await service.search({ query: "shared", limit: 10 })
     assert.equal(response.parameters.abstract_max_chars, 3_000)
-    assert.equal(response.results[0]?.abstract, longer.trim())
+    assert.equal(response.results[0]?.abstract, longer)
+    assert.equal(Array.from(response.results[0]?.abstract ?? "").length, 3_000)
 
     const shortened = await service.search({ query: "shared", limit: 10, abstract_max_chars: 100 })
     assert.equal(shortened.parameters.abstract_max_chars, 100)

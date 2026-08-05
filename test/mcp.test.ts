@@ -6,6 +6,7 @@ import { createLiteratureServer } from "../src/server.js"
 import type { LiteratureProvider } from "../src/types.js"
 
 test("MCP server registers exactly the two required tools", async () => {
+  const exactBoundaryAbstract = "a".repeat(3_000)
   const provider: LiteratureProvider = {
     id: "pubmed",
     name: "PubMed",
@@ -16,7 +17,7 @@ test("MCP server registers exactly the two required tools", async () => {
         source: "pubmed",
         source_id: "long",
         title: "Long abstract",
-        abstract: "abstract detail ".repeat(200),
+        abstract: exactBoundaryAbstract,
         identifiers: { pmid: "long" },
       },
     ],
@@ -38,8 +39,14 @@ test("MCP server registers exactly the two required tools", async () => {
       idempotentHint: false,
       openWorldHint: true,
     })
-    const properties = (searchTool?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties
-    assert.ok(properties?.abstract_max_chars)
+    const properties = (searchTool?.inputSchema as { properties?: Record<string, any> } | undefined)?.properties
+    assert.deepEqual(properties?.abstract_max_chars, {
+      type: "integer",
+      minimum: 1,
+      maximum: 3_000,
+      default: 3_000,
+      description: "Maximum characters returned for each abstract or summary",
+    })
 
     const sources = await client.callTool({ name: "literature_sources", arguments: {} })
     assert.equal(sources.isError, undefined)
@@ -49,7 +56,8 @@ test("MCP server registers exactly the two required tools", async () => {
     assert.equal(search.isError, undefined)
     const response = search.structuredContent as { parameters?: { abstract_max_chars?: number }; results?: Array<{ abstract?: string }> }
     assert.equal(response.parameters?.abstract_max_chars, 3_000)
-    assert.ok(Array.from(response.results?.[0]?.abstract ?? "").length > 1_200)
+    assert.equal(response.results?.[0]?.abstract, exactBoundaryAbstract)
+    assert.equal(Array.from(response.results?.[0]?.abstract ?? "").length, 3_000)
   } finally {
     await client.close()
     await server.close()
