@@ -16,7 +16,7 @@ The server registers exactly three tools:
 
 | Input | Type | Default | Notes |
 |---|---|---:|---|
-| `query` | string | required | Search expression. arXiv fielded expressions are preserved. |
+| `query` | string | required | Search expression. Rich syntax (fielded, wildcard, Boolean) is passed through to providers that support it natively (PubMed `[Field]`, Europe PMC `FIELD:`, arXiv `field:`); Crossref, OpenAlex, Semantic Scholar, and bioRxiv receive a sanitized keyword form so wildcards/fields never break them. |
 | `limit` | integer 1–50 | `10` | Maximum fused results returned. |
 | `sources` | source ID array | all seven | `pubmed`, `europepmc`, `biorxiv`, `crossref`, `openalex`, `semantic-scholar`, `arxiv` |
 | `year_from` | integer | unset | Inclusive lower publication year. |

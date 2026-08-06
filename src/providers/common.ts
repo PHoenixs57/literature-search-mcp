@@ -49,3 +49,23 @@ export function catalog(
 ) {
   return { id, name, description, homepage, credentials, notes }
 }
+
+// Sanitizes rich query expressions for providers that accept only free-text
+// keywords. Native fielded providers (PubMed, Europe PMC, arXiv) keep the raw
+// query; this is applied to Crossref/OpenAlex/Semantic Scholar and to bioRxiv's
+// local term-overlap scoring, so wildcard/fielded/Boolean syntax never breaks
+// those endpoints (e.g. a wildcard `acoustic*` would otherwise 400 OpenAlex).
+const FIELD_PREFIX = /^(?!https?:)[A-Z][A-Z0-9_]*:/i
+const BOOLEAN_OPERATOR = /^(?:AND|OR|NOT)$/i
+
+export function keywordQuery(query: string): string {
+  const noQualifiers = query.replace(/\[[^\]]*\]/g, " ").replace(/\*/g, " ")
+  const tokens = noQualifiers.match(/"[^"]*"|\S+/g) ?? []
+  const kept = tokens
+    .map((token) => token.replace(FIELD_PREFIX, ""))
+    .filter((token): token is string => {
+      const trimmed = token.trim()
+      return trimmed.length > 0 && !BOOLEAN_OPERATOR.test(trimmed)
+    })
+  return kept.join(" ")
+}

@@ -1,7 +1,7 @@
 import { sanitizedError } from "../http.js"
 import { normalizeDoi, yearFrom } from "../normalize.js"
 import type { LiteratureProvider, ProviderContext, ProviderPaper, SearchInput } from "../types.js"
-import { applyCommonFilters, makePaper } from "./common.js"
+import { applyCommonFilters, keywordQuery, makePaper } from "./common.js"
 
 const BASE = "https://api.biorxiv.org/details"
 const SERVERS = ["biorxiv", "medrxiv"] as const
@@ -132,7 +132,7 @@ export const biorxiv: LiteratureProvider = {
     }
     const papers = applyCommonFilters(fulfilled.flat(), input)
     if (doi) return papers.slice(0, input.limit)
-    const queryTerms = terms(input.query)
+    const queryTerms = terms(keywordQuery(input.query))
     return papers
       .map((paper, index) => ({ paper, index, score: score(paper, queryTerms) }))
       .filter((item) => item.score > 0)

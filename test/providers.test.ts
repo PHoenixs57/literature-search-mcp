@@ -3,12 +3,12 @@ import test from "node:test"
 import { HttpClient } from "../src/http.js"
 import { parseArxivXml, arxiv } from "../src/providers/arxiv.js"
 import { biorxiv, parseBiorxiv } from "../src/providers/biorxiv.js"
-import { parseCrossref } from "../src/providers/crossref.js"
+import { crossref, parseCrossref } from "../src/providers/crossref.js"
 import { makePaper } from "../src/providers/common.js"
 import { parseEuropePmc } from "../src/providers/europepmc.js"
 import { openalex, parseOpenAlex } from "../src/providers/openalex.js"
 import { parsePubmedXml, pubmed } from "../src/providers/pubmed.js"
-import { parseSemanticScholar } from "../src/providers/semantic-scholar.js"
+import { parseSemanticScholar, semanticScholar } from "../src/providers/semantic-scholar.js"
 import {
   arxivXml,
   biorxivJson,
@@ -174,6 +174,78 @@ test("OpenAlex sends the current is_oa filter syntax", async () => {
   })
   await openalex.search({ query: "cells", limit: 5, open_access: true }, { http })
   assert.equal(new URL(seen).searchParams.get("filter"), "is_oa:true")
+})
+
+test("OpenAlex receives a wildcard-free sanitized query", async () => {
+  const seen: string[] = []
+  const http = new HttpClient({
+    fetch: async (input) => {
+      seen.push(String(input))
+      return new Response(JSON.stringify({ results: [] }))
+    },
+  })
+  await openalex.search({ query: "acoustic*", limit: 5 }, { http })
+  const first = new URL(seen[0] ?? "https://invalid.test")
+  assert.equal(first.searchParams.get("search"), "acoustic")
+  assert.ok(!(seen[0] ?? "").includes("*"))
+
+  await openalex.search({ query: "Trachypithecus leucocephalus AND acoustic*", limit: 5 }, { http })
+  assert.equal(new URL(seen[1] ?? "https://invalid.test").searchParams.get("search"), "Trachypithecus leucocephalus acoustic")
+})
+
+test("Crossref receives a sanitized query", async () => {
+  const seen: string[] = []
+  const http = new HttpClient({
+    fetch: async (input) => {
+      seen.push(String(input))
+      return new Response(JSON.stringify({ message: { items: [] } }))
+    },
+  })
+  await crossref.search({ query: 'TITLE_ABS:"passive acoustic"', limit: 5 }, { http })
+  assert.equal(new URL(seen[0] ?? "https://invalid.test").searchParams.get("query"), '"passive acoustic"')
+})
+
+test("Semantic Scholar receives a sanitized query", async () => {
+  const seen: string[] = []
+  const http = new HttpClient({
+    fetch: async (input) => {
+      seen.push(String(input))
+      return new Response(JSON.stringify({ data: [] }))
+    },
+  })
+  await semanticScholar.search({ query: "all:transformer*", limit: 5 }, { http })
+  assert.equal(new URL(seen[0] ?? "https://invalid.test").searchParams.get("query"), "transformer")
+})
+
+test("bioRxiv scores with sanitized query terms", async () => {
+  const records = [
+    ...Array.from({ length: 5 }, (_, index) => ({
+      doi: `10.1101/2024.01.02.1${index}`,
+      title: `fixture preprint ${index}`,
+      date: "2024-01-02",
+      version: "1",
+      server: "biorxiv",
+    })),
+    ...Array.from({ length: 15 }, (_, index) => ({
+      doi: `10.1101/2024.01.02.2${index}`,
+      title: `other preprint ${index}`,
+      date: "2024-01-02",
+      version: "1",
+      server: "biorxiv",
+    })),
+  ]
+  const http = new HttpClient({
+    retries: 0,
+    fetch: async (input) => {
+      const url = String(input)
+      if (url.includes("/medrxiv/")) return new Response("down", { status: 503 })
+      return new Response(JSON.stringify({ messages: [{ total: 20, count: 20 }], collection: records }))
+    },
+  })
+  const warnings: string[] = []
+  const papers = await biorxiv.search({ query: "all:fixture*", limit: 50 }, { http, warnings })
+  assert.equal(papers.length, 5)
+  assert.ok(papers.every((paper) => (paper.title ?? "").includes("fixture")))
 })
 
 test("bioRxiv paginates recent pools and reports a failed sibling backend", async () => {

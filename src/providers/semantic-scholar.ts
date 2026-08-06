@@ -1,6 +1,6 @@
 import { normalizeArxiv, normalizePmid } from "../normalize.js"
 import type { LiteratureProvider, ProviderPaper } from "../types.js"
-import { applyCommonFilters, makePaper } from "./common.js"
+import { applyCommonFilters, keywordQuery, makePaper } from "./common.js"
 
 const BASE = "https://api.semanticscholar.org/graph/v1/paper/search"
 const FIELDS = "paperId,title,abstract,url,year,venue,authors,externalIds,openAccessPdf"
@@ -57,7 +57,7 @@ export const semanticScholar: LiteratureProvider = {
   homepage: "https://www.semanticscholar.org/",
 
   async search(input, context) {
-    const params = new URLSearchParams({ query: input.query, limit: String(input.limit), fields: FIELDS })
+    const params = new URLSearchParams({ query: keywordQuery(input.query), limit: String(input.limit), fields: FIELDS })
     if (input.year_from !== undefined || input.year_to !== undefined) {
       params.set("year", `${input.year_from ?? ""}-${input.year_to ?? ""}`)
     }

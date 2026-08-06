@@ -23,7 +23,7 @@ export interface LiteratureServerOptions {
 
 export function createLiteratureServer(options: LiteratureServerOptions = {}): McpServer {
   const service = options.service ?? new LiteratureSearchService({ providers: options.providers })
-  const server = new McpServer({ name: "literature-search-mcp", version: "1.2.0" })
+  const server = new McpServer({ name: "literature-search-mcp", version: "1.2.1" })
 
   server.registerTool(
     "literature_search",

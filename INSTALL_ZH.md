@@ -372,6 +372,8 @@ semantic-scholar
 arxiv
 ```
 
+查询语法：支持富查询（字段限定、通配符、布尔运算）。PubMed 的 `[Field]`、Europe PMC 的 `FIELD:`、arXiv 的 `field:` 语法会原样传给这三个来源；Crossref、OpenAlex、Semantic Scholar 和 bioRxiv 会自动收到清洗后的关键词形式（去掉字段前缀、`*` 通配符与独立的 `AND/OR/NOT`），因此 `acoustic*`、`TITLE_ABS:"passive acoustic"` 这类写法在所有来源都不会报错或失效。
+
 ## 14. 查看来源能力
 
 在 Claude Code 中输入：

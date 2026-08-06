@@ -1,6 +1,6 @@
 {
   "name": "literature-search-mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Standalone stdio MCP server for deterministic multi-source scholarly literature search",
   "type": "module",
   "private": true,

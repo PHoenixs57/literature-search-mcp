@@ -2,6 +2,8 @@
 
 The server uses public metadata/search APIs and returns metadata plus cleaned provider-supplied abstracts or summaries, capped at 3,000 characters by default (or the requested `abstract_max_chars`). `literature_search` never downloads article full text, traverses citation graphs, or fetches cited/reference records.
 
+Query syntax: rich expressions (fielded, wildcard, Boolean) are passed through verbatim to providers that support them natively — PubMed (`[Title]`, `[tiab]`, …), Europe PMC (`TITLE_ABS:`, `ABSTRACT:`, …), and arXiv (`ti:`, `abs:`, `all:`, …). Crossref, OpenAlex, Semantic Scholar, and bioRxiv receive a sanitized keyword form (`keywordQuery` strips field prefixes, `[Field]` qualifiers, `*` wildcards, and standalone `AND`/`OR`/`NOT`) so that e.g. `acoustic*` no longer breaks OpenAlex with an HTTP 400.
+
 Open-access full text is available through the separate `literature_get_fulltext` tool, which uses Europe PMC only. The Europe PMC REST `fullTextXML` method is PMCID-keyed: the bare `{base}/{pmcid}/fullTextXML` form works, while `{base}/{source}/{id}` (source `MED`/`PMC`/`DOI`) returns 404 for every article. A supplied `pmid` or `doi` is first resolved to a PMCID via the search API (`EXT_ID:{pmid} AND SRC:MED` / `DOI:"{doi}"`). Articles without open-access full text, or identifiers that resolve to no PMCID, return a structured `not_found` status.
 
 | Source ID | API | Search and filtering notes | Optional configuration |

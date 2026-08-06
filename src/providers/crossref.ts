@@ -1,6 +1,6 @@
 import { firstString, yearFrom } from "../normalize.js"
 import type { LiteratureProvider, ProviderPaper, SearchInput } from "../types.js"
-import { applyCommonFilters, makePaper } from "./common.js"
+import { applyCommonFilters, keywordQuery, makePaper } from "./common.js"
 
 const BASE = "https://api.crossref.org/works"
 
@@ -60,7 +60,7 @@ export const crossref: LiteratureProvider = {
 
   async search(input, context) {
     const params = new URLSearchParams({
-      query: input.query,
+      query: keywordQuery(input.query),
       rows: String(input.limit),
       select: "DOI,title,subtitle,abstract,author,container-title,URL,issued,published,link,license,resource",
     })

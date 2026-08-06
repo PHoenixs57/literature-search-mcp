@@ -1,6 +1,6 @@
 import { cleanText } from "../normalize.js"
 import type { LiteratureProvider, ProviderPaper, SearchInput } from "../types.js"
-import { applyCommonFilters, makePaper } from "./common.js"
+import { applyCommonFilters, keywordQuery, makePaper } from "./common.js"
 
 const BASE = "https://api.openalex.org/works"
 
@@ -57,7 +57,7 @@ export const openalex: LiteratureProvider = {
   homepage: "https://openalex.org/",
 
   async search(input, context) {
-    const params = new URLSearchParams({ search: input.query, "per-page": String(input.limit) })
+    const params = new URLSearchParams({ search: keywordQuery(input.query), "per-page": String(input.limit) })
     const filters: string[] = []
     if (input.year_from !== undefined && input.year_to !== undefined) {
       filters.push(`publication_year:${input.year_from}-${input.year_to}`)
