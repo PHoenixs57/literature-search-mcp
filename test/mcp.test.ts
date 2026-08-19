@@ -11,7 +11,7 @@ import { createLiteratureServer } from "../src/server.js"
 import { LiteratureSearchService } from "../src/service.js"
 import type { LiteratureProvider } from "../src/types.js"
 
-test("MCP server registers exactly the three required tools", async () => {
+test("MCP server registers exactly the six required tools", async () => {
   const exactBoundaryAbstract = "a".repeat(3_000)
   const provider: LiteratureProvider = {
     id: "pubmed",
@@ -36,7 +36,14 @@ test("MCP server registers exactly the three required tools", async () => {
     const tools = await client.listTools()
     assert.deepEqual(
       tools.tools.map((tool) => tool.name).sort(),
-      ["literature_get_fulltext", "literature_search", "literature_sources"],
+      [
+        "literature_get_fulltext",
+        "literature_resolve",
+        "literature_search",
+        "literature_search_enhanced",
+        "literature_search_recent",
+        "literature_sources",
+      ],
     )
     const searchTool = tools.tools.find((tool) => tool.name === "literature_search")
     assert.deepEqual(searchTool?.annotations, {

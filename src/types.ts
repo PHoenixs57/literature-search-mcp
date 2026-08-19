@@ -10,6 +10,9 @@ export const SOURCE_ORDER = [
 
 export type SourceId = (typeof SOURCE_ORDER)[number]
 
+export const RECENT_SOURCE_ORDER = ["arxiv", "biorxiv", "pubmed", "europepmc", "crossref"] as const
+export type RecentSourceId = (typeof RECENT_SOURCE_ORDER)[number]
+
 export interface SearchInput {
   query: string
   limit: number
@@ -17,6 +20,15 @@ export interface SearchInput {
   year_from?: number
   year_to?: number
   open_access?: boolean
+  abstract_max_chars?: number
+}
+
+export interface RecentSearchInput {
+  query: string
+  limit: number
+  from?: string  // ISO date string, e.g. "2026-08-01"
+  to?: string    // ISO date string, e.g. "2026-08-19"
+  sources?: RecentSourceId[]
   abstract_max_chars?: number
 }
 
@@ -44,6 +56,8 @@ export interface ProviderPaper {
   open_access?: boolean
   /** Internal normalization flag: display title is synthetic and must not be used for title deduplication. */
   title_missing?: boolean
+  /** Publication date as ISO string if available */
+  date?: string
 }
 
 export interface SourceEvidence {
@@ -67,6 +81,8 @@ export interface LiteratureResult {
   venue?: string
   open_access?: boolean
   source_evidence: SourceEvidence[]
+  /** Publication date as ISO string if available */
+  date?: string
 }
 
 export interface SourceStatus {
@@ -86,6 +102,16 @@ export interface SourceStatus {
 export interface SearchResponse {
   query: string
   parameters: Omit<SearchInput, "query">
+  results: LiteratureResult[]
+  source_statuses: SourceStatus[]
+  total_candidates: number
+  returned: number
+  all_sources_failed: boolean
+}
+
+export interface RecentSearchResponse {
+  query: string
+  parameters: Omit<RecentSearchInput, "query">
   results: LiteratureResult[]
   source_statuses: SourceStatus[]
   total_candidates: number
@@ -151,4 +177,37 @@ export interface FullTextResponse {
     status?: number
     retryable: boolean
   }
+}
+
+// ── Resolve types ───────────────────────────────────────────────────────────
+
+export interface ResolveInput {
+  doi?: string
+  arxiv_id?: string
+  title?: string
+}
+
+export interface PublicationDate {
+  date: string
+  label: string
+  source: string
+}
+
+export interface VerifiedSource {
+  source: SourceId
+  source_id: string
+  url?: string
+  pdf_url?: string
+  verified: boolean
+}
+
+export interface ResolveResponse {
+  first_public_at: string | null
+  latest_version_at: string | null
+  publication_dates: PublicationDate[]
+  verified_sources: VerifiedSource[]
+  identifiers: Identifiers
+  title: string | null
+  status: "resolved" | "not_found" | "error"
+  error?: string
 }
