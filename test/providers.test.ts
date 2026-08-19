@@ -7,6 +7,7 @@ import { crossref, parseCrossref } from "../src/providers/crossref.js"
 import { makePaper } from "../src/providers/common.js"
 import { parseEuropePmc } from "../src/providers/europepmc.js"
 import { openalex, parseOpenAlex } from "../src/providers/openalex.js"
+import { lookupJcrJournal, normalizeIssnL } from "../src/jcr.js"
 import { parsePubmedXml, pubmed } from "../src/providers/pubmed.js"
 import { parseSemanticScholar, semanticScholar } from "../src/providers/semantic-scholar.js"
 import {
@@ -76,6 +77,55 @@ test("OpenAlex parser reconstructs inverted abstracts", () => {
   assert.equal(paper.source_id, "W123")
   assert.equal(paper.abstract, "Example abstract text")
   assert.equal(paper.identifiers.doi, "10.1000/example")
+})
+
+test("OpenAlex parser reads the JCR quartile and impact factor from the local table", () => {
+  const [paper] = parseOpenAlex(openAlexJson)
+  assert.ok(paper)
+  assert.deepEqual(paper.journal, { impact_factor: 50.5, quartile: "Q1" })
+})
+
+test("OpenAlex parser leaves journal absent when the ISSN-L is not in the table", () => {
+  const [paper] = parseOpenAlex({
+    results: [{
+      id: "https://openalex.org/W123",
+      display_name: "Example",
+      primary_location: { source: { display_name: "Unknown Journal", issn_l: "0000-0000" } },
+    }],
+  })
+  assert.ok(paper)
+  assert.equal(paper.journal, undefined)
+})
+
+test("OpenAlex search attaches the local JCR metrics without a second request", async () => {
+  let calls = 0
+  const http = new HttpClient({
+    fetch: async () => {
+      calls += 1
+      return new Response(JSON.stringify({
+        results: [{
+          id: "https://openalex.org/W1",
+          display_name: "Example paper",
+          primary_location: { source: { display_name: "Nature", issn_l: "0028-0836" } },
+        }],
+      }))
+    },
+  })
+  const papers = await openalex.search({ query: "cells", limit: 5 }, { http })
+  assert.equal(calls, 1)
+  assert.equal(papers.length, 1)
+  assert.deepEqual(papers[0]?.journal, { impact_factor: 50.5, quartile: "Q1" })
+})
+
+test("normalizeIssnL strips hyphens and upper-cases X", () => {
+  assert.equal(normalizeIssnL("0028-0836"), "00280836")
+  assert.equal(normalizeIssnL("1474-175x"), "1474175X")
+  assert.equal(normalizeIssnL("bad"), undefined)
+  assert.equal(normalizeIssnL(undefined), undefined)
+})
+
+test("lookupJcrJournal returns undefined for an unknown ISSN-L", () => {
+  assert.equal(lookupJcrJournal("0000-0000"), undefined)
 })
 
 test("OpenAlex parser preserves reconstructed long abstracts", () => {

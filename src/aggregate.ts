@@ -1,6 +1,6 @@
 import { normalizeIdentifiers, normalizeTitle } from "./normalize.js"
 import { SOURCE_ORDER } from "./types.js"
-import type { Identifiers, LiteratureResult, ProviderPaper, SourceEvidence, SourceId } from "./types.js"
+import type { DateEvidence, Identifiers, JournalMetrics, LiteratureResult, PaperDates, ProviderPaper, SourceEvidence, SourceId } from "./types.js"
 
 const RRF_K = 60
 const sourceIndex = new Map<SourceId, number>(SOURCE_ORDER.map((source, index) => [source, index]))
@@ -25,9 +25,12 @@ interface Group {
   url?: string
   pdfUrl?: string
   year?: number
+  firstPublicAt?: string
+  dates?: PaperDates
   authors?: string[]
   venue?: string
   openAccess?: boolean
+  journal?: JournalMetrics
   evidence: SourceEvidence[]
   score: number
   bestSource: number
@@ -105,9 +108,12 @@ export function deduplicateAndFuse(providerResults: RankedProviderResult[], limi
       url: group.url,
       pdf_url: group.pdfUrl,
       year: group.year,
+      first_public_at: group.firstPublicAt,
+      dates: group.dates,
       authors: group.authors,
       venue: group.venue,
       open_access: group.openAccess,
+      journal: group.journal,
       source_evidence: group.evidence,
     }))
 }
@@ -222,9 +228,12 @@ function buildGroup(members: Candidate[]): Group {
   let url: string | undefined
   let pdfUrl: string | undefined
   let year: number | undefined
+  let firstPublicAt: string | undefined
+  let dates: PaperDates | undefined
   let authors: string[] | undefined
   let venue: string | undefined
   let openAccess: boolean | undefined
+  let journal: JournalMetrics | undefined
   const evidence: SourceEvidence[] = []
   const bestRanksBySource = new Map<SourceId, number>()
 
@@ -237,9 +246,12 @@ function buildGroup(members: Candidate[]): Group {
     url ??= candidate.paper.url
     pdfUrl ??= candidate.paper.pdf_url
     year ??= candidate.paper.year
+    firstPublicAt ??= candidate.paper.first_public_at
+    dates ??= candidate.paper.dates
     if (!authors?.length && candidate.paper.authors?.length) authors = candidate.paper.authors
     venue ??= candidate.paper.venue
     if (candidate.paper.open_access === true) openAccess = true
+    journal ??= candidate.paper.journal
     evidence.push({
       source: candidate.source,
       rank: candidate.rank,
@@ -267,9 +279,12 @@ function buildGroup(members: Candidate[]): Group {
     url,
     pdfUrl,
     year,
+    firstPublicAt,
+    dates,
     authors,
     venue,
     openAccess,
+    journal,
     evidence,
     score,
     bestSource: Math.min(...ordered.map((candidate) => sourceIndex.get(candidate.source) ?? SOURCE_ORDER.length)),

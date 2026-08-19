@@ -81,11 +81,11 @@ export const openAlexJson = {
       publication_year: 2024,
       abstract_inverted_index: { Example: [0], abstract: [1], text: [2] },
       authorships: [{ author: { display_name: "Ada Lovelace" } }],
-      primary_location: { landing_page_url: "https://example.test/work", source: { display_name: "Journal of Examples" } },
+      primary_location: { landing_page_url: "https://example.test/work", source: { display_name: "Journal of Examples", issn_l: "0028-0836" } },
       best_oa_location: {
         landing_page_url: "https://example.test/open",
         pdf_url: "https://example.test/open.pdf",
-        source: { display_name: "Journal of Examples" },
+        source: { display_name: "Nature", issn_l: "0028-0836" },
       },
       open_access: { is_oa: true, oa_url: "https://example.test/open" },
     },

@@ -11,11 +11,10 @@ import {
 import { sourceCatalog } from "./providers/index.js"
 import { LiteratureSearchService } from "./service.js"
 import { MAX_ABSTRACT_MAX_CHARS } from "./normalize.js"
-import { RECENT_SOURCE_ORDER, SOURCE_ORDER } from "./types.js"
+import { SOURCE_ORDER } from "./types.js"
 import type { LiteratureProvider } from "./types.js"
 
 const sourceSchema = z.enum(SOURCE_ORDER)
-const recentSourceSchema = z.enum(RECENT_SOURCE_ORDER)
 
 export interface LiteratureServerOptions {
   service?: LiteratureSearchService
@@ -24,9 +23,7 @@ export interface LiteratureServerOptions {
 
 export function createLiteratureServer(options: LiteratureServerOptions = {}): McpServer {
   const service = options.service ?? new LiteratureSearchService({ providers: options.providers })
-  const server = new McpServer({ name: "literature-search-mcp", version: "1.3.0" })
-
-  // ── Tool 1: Standard literature search ──────────────────────────────────
+  const server = new McpServer({ name: "literature-search-mcp", version: "1.2.1" })
 
   server.registerTool(
     "literature_search",
@@ -68,145 +65,11 @@ export function createLiteratureServer(options: LiteratureServerOptions = {}): M
     },
   )
 
-  // ── Tool 2: Enhanced search with auto-closing loop ──────────────────────
-
-  server.registerTool(
-    "literature_search_enhanced",
-    {
-      title: "Enhanced literature search with reranking",
-      description:
-        "Enhanced search: search → candidates → resolve top 30 → date filter → semantic rerank → top 10 → answer. Fetches more candidates, then applies semantic reranking based on query similarity, recency, and source diversity to produce the best results.",
-      inputSchema: {
-        query: z.string().min(1).describe("Literature query"),
-        limit: z.number().int().min(1).max(50).default(10).describe("Maximum results to return after reranking"),
-        sources: z.array(sourceSchema).min(1).optional().describe("Optional source subset; default is all sources"),
-        year_from: z.number().int().min(1000).max(3000).optional(),
-        year_to: z.number().int().min(1000).max(3000).optional(),
-        open_access: z.boolean().optional().describe("When true, retain results with positive open-access or PDF evidence"),
-        abstract_max_chars: z
-          .number()
-          .int()
-          .min(1)
-          .max(MAX_ABSTRACT_MAX_CHARS)
-          .default(MAX_ABSTRACT_MAX_CHARS)
-          .describe("Maximum characters returned for each abstract or summary"),
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: true,
-      },
-    },
-    async (input, extra) => {
-      if (input.year_from !== undefined && input.year_to !== undefined && input.year_from > input.year_to) {
-        throw new Error("year_from must be less than or equal to year_to")
-      }
-      const response = await service.searchEnhanced(input, extra.signal)
-      return {
-        content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
-        structuredContent: { ...response },
-      }
-    },
-  )
-
-  // ── Tool 3: Search recent papers ────────────────────────────────────────
-
-  server.registerTool(
-    "literature_search_recent",
-    {
-      title: "Search recent papers",
-      description:
-        "Search recent papers from arXiv, bioRxiv/medRxiv, PubMed, Europe PMC, and Crossref with precise date filtering. Optimized for finding the latest publications in a specific date range. Uses the enhanced search pipeline: search → candidates → date filter → semantic rerank → top results.",
-      inputSchema: {
-        query: z.string().min(1).describe("Literature query"),
-        limit: z.number().int().min(1).max(50).default(10).describe("Maximum results to return"),
-        from: z.string().optional().describe("Start date as ISO date string, e.g. '2026-08-01'"),
-        to: z.string().optional().describe("End date as ISO date string, e.g. '2026-08-19'"),
-        sources: z.array(recentSourceSchema).min(1).optional().describe("Optional source subset; default is arXiv, bioRxiv, PubMed, Europe PMC, Crossref"),
-        abstract_max_chars: z
-          .number()
-          .int()
-          .min(1)
-          .max(MAX_ABSTRACT_MAX_CHARS)
-          .default(MAX_ABSTRACT_MAX_CHARS)
-          .describe("Maximum characters returned for each abstract or summary"),
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: true,
-      },
-    },
-    async (input, extra) => {
-      if (input.from && input.to && input.from > input.to) {
-        throw new Error("from must be before or equal to to")
-      }
-      const response = await service.searchRecent(
-        {
-          query: input.query,
-          limit: input.limit,
-          from: input.from,
-          to: input.to,
-          sources: input.sources as typeof RECENT_SOURCE_ORDER[number][] | undefined,
-          abstract_max_chars: input.abstract_max_chars,
-        },
-        extra.signal,
-      )
-      return {
-        content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
-        structuredContent: { ...response },
-      }
-    },
-  )
-
-  // ── Tool 4: Resolve paper ───────────────────────────────────────────────
-
-  server.registerTool(
-    "literature_resolve",
-    {
-      title: "Resolve paper metadata",
-      description:
-        "Resolve a paper's metadata by DOI, arXiv ID, or title. Queries Crossref, arXiv, Semantic Scholar, and Europe PMC in parallel to collect publication dates, verified sources, and identifiers. Returns first_public_at, latest_version_at, publication_dates, verified_sources, and resolved identifiers.",
-      inputSchema: {
-        doi: z.string().optional().describe("Digital Object Identifier, e.g. '10.1038/nature12373'"),
-        arxiv_id: z.string().optional().describe("arXiv identifier, e.g. '2301.00001' or 'arxiv:2301.00001'"),
-        title: z.string().optional().describe("Paper title for lookup if DOI/arXiv ID are not available"),
-      },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true,
-      },
-    },
-    async (input, extra) => {
-      if (!input.doi && !input.arxiv_id && !input.title) {
-        throw new Error("Provide at least one of doi, arxiv_id, or title")
-      }
-      const response = await service.resolve(
-        {
-          doi: input.doi,
-          arxiv_id: input.arxiv_id,
-          title: input.title,
-        },
-        extra.signal,
-      )
-      return {
-        content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
-        structuredContent: { ...response },
-      }
-    },
-  )
-
-  // ── Tool 5: List sources ────────────────────────────────────────────────
-
   server.registerTool(
     "literature_sources",
     {
       title: "List literature sources",
-      description: "List the supported literature sources, optional credential environment variables, and provider limitations.",
+      description: "List the seven supported literature sources, optional credential environment variables, and provider limitations.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async () => {
@@ -221,8 +84,6 @@ export function createLiteratureServer(options: LiteratureServerOptions = {}): M
       }
     },
   )
-
-  // ── Tool 6: Get full text ───────────────────────────────────────────────
 
   server.registerTool(
     "literature_get_fulltext",
@@ -254,6 +115,38 @@ export function createLiteratureServer(options: LiteratureServerOptions = {}): M
         throw new Error("Provide at least one of pmcid, pmid, doi")
       }
       const response = await service.fetchFullText(input, extra.signal)
+      return {
+        content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
+        structuredContent: { ...response },
+      }
+    },
+  )
+
+  server.registerTool(
+    "literature_resolve_paper",
+    {
+      title: "Resolve a paper's exact publication dates and metadata from original sources",
+      description:
+        "Resolve a paper's exact first-public date, latest version date, and full metadata by scraping original source pages (arXiv abstract page, bioRxiv, or DOI content negotiation). Use this when you need precise day-level dates or when search results only return a year. Input at least one of doi, arxiv_id, pmid, pmcid, or biorxiv_doi.",
+      inputSchema: {
+        doi: z.string().optional().describe("Digital Object Identifier"),
+        arxiv_id: z.string().optional().describe("arXiv identifier, e.g. 2608.14824"),
+        pmid: z.string().optional().describe("PubMed identifier"),
+        pmcid: z.string().optional().describe("PubMed Central identifier"),
+        biorxiv_doi: z.string().optional().describe("bioRxiv DOI"),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (input, extra) => {
+      if (!input.doi && !input.arxiv_id && !input.pmid && !input.pmcid && !input.biorxiv_doi) {
+        throw new Error("Provide at least one of doi, arxiv_id, pmid, pmcid, biorxiv_doi")
+      }
+      const response = await service.resolve(input, extra.signal)
       return {
         content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
         structuredContent: { ...response },

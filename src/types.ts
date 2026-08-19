@@ -10,9 +10,6 @@ export const SOURCE_ORDER = [
 
 export type SourceId = (typeof SOURCE_ORDER)[number]
 
-export const RECENT_SOURCE_ORDER = ["arxiv", "biorxiv", "pubmed", "europepmc", "crossref"] as const
-export type RecentSourceId = (typeof RECENT_SOURCE_ORDER)[number]
-
 export interface SearchInput {
   query: string
   limit: number
@@ -20,15 +17,6 @@ export interface SearchInput {
   year_from?: number
   year_to?: number
   open_access?: boolean
-  abstract_max_chars?: number
-}
-
-export interface RecentSearchInput {
-  query: string
-  limit: number
-  from?: string  // ISO date string, e.g. "2026-08-01"
-  to?: string    // ISO date string, e.g. "2026-08-19"
-  sources?: RecentSourceId[]
   abstract_max_chars?: number
 }
 
@@ -42,6 +30,43 @@ export interface Identifiers {
   biorxiv?: string
 }
 
+/** Journal-level importance metrics (estimated, not official JCR). */
+export interface JournalMetrics {
+  /** Impact-factor proxy: OpenAlex 2-year mean citedness. */
+  impact_factor?: number
+  /** Estimated quartile derived from the impact factor (not official JCR). */
+  quartile?: "Q1" | "Q2" | "Q3" | "Q4"
+}
+
+/** Evidence for a paper's exact first-public date. */
+export interface DateEvidence {
+  source: "arxiv" | "biorxiv" | "publisher" | "crossref" | "pubmed" | "europepmc"
+  /** Which field or page element provided the date, e.g. "submission_history.v1", "published-online". */
+  field: string
+  /** Raw date string as found at the source. */
+  raw_value: string
+  /** URL of the source page that was scraped or queried. */
+  url: string
+  /** Whether the date was confirmed by reading the original source page. */
+  verified: boolean
+}
+
+/** Exact publication dates resolved from original sources. */
+export interface PaperDates {
+  /** Earliest public date across all sources (ISO 8601). */
+  first_public_at?: string
+  /** Latest version date (ISO 8601). */
+  latest_version_at?: string
+  /** Preprint v1 submission date (ISO 8601). */
+  preprint_v1_at?: string
+  /** Journal online-first date (ISO 8601). */
+  journal_online_at?: string
+  /** Journal issue / print date (ISO 8601). */
+  journal_issue_at?: string
+  /** Ordered list of date sources with raw evidence. */
+  date_evidence: DateEvidence[]
+}
+
 export interface ProviderPaper {
   source: SourceId
   source_id: string
@@ -51,13 +76,16 @@ export interface ProviderPaper {
   url?: string
   pdf_url?: string
   year?: number
+  /** ISO 8601 first-public date parsed from the provider response. */
+  first_public_at?: string
+  /** Resolved date evidence from original sources. */
+  dates?: PaperDates
   authors?: string[]
   venue?: string
   open_access?: boolean
+  journal?: JournalMetrics
   /** Internal normalization flag: display title is synthetic and must not be used for title deduplication. */
   title_missing?: boolean
-  /** Publication date as ISO string if available */
-  date?: string
 }
 
 export interface SourceEvidence {
@@ -77,12 +105,15 @@ export interface LiteratureResult {
   url?: string
   pdf_url?: string
   year?: number
+  /** ISO 8601 first-public date (earliest across all sources). */
+  first_public_at?: string
+  /** Resolved date evidence from original sources. */
+  dates?: PaperDates
   authors?: string[]
   venue?: string
   open_access?: boolean
+  journal?: JournalMetrics
   source_evidence: SourceEvidence[]
-  /** Publication date as ISO string if available */
-  date?: string
 }
 
 export interface SourceStatus {
@@ -102,16 +133,6 @@ export interface SourceStatus {
 export interface SearchResponse {
   query: string
   parameters: Omit<SearchInput, "query">
-  results: LiteratureResult[]
-  source_statuses: SourceStatus[]
-  total_candidates: number
-  returned: number
-  all_sources_failed: boolean
-}
-
-export interface RecentSearchResponse {
-  query: string
-  parameters: Omit<RecentSearchInput, "query">
   results: LiteratureResult[]
   source_statuses: SourceStatus[]
   total_candidates: number
@@ -179,35 +200,81 @@ export interface FullTextResponse {
   }
 }
 
-// ── Resolve types ───────────────────────────────────────────────────────────
+// ── Resolve Paper ──
 
-export interface ResolveInput {
+export interface ResolvePaperInput {
   doi?: string
   arxiv_id?: string
-  title?: string
+  pmid?: string
+  pmcid?: string
+  biorxiv_doi?: string
 }
 
-export interface PublicationDate {
+export interface ResolvedPaperVersion {
+  version: string
   date: string
-  label: string
-  source: string
+  url?: string
 }
 
-export interface VerifiedSource {
-  source: SourceId
-  source_id: string
+export interface ResolvedPaper {
+  status: "resolved" | "not_found" | "error"
+  title?: string
+  abstract?: string
+  authors?: string[]
+  identifiers: Identifiers
   url?: string
   pdf_url?: string
-  verified: boolean
+  year?: number
+  venue?: string
+  open_access?: boolean
+  license?: string
+  categories?: string[]
+  journal_ref?: string
+  /** ISO 8601 first-public date (earliest across all sources). */
+  first_public_at?: string
+  /** ISO 8601 latest version date. */
+  latest_version_at?: string
+  /** Resolved date evidence from original sources. */
+  dates?: PaperDates
+  /** Version history with dates. */
+  versions?: ResolvedPaperVersion[]
+  error?: {
+    type: string
+    message: string
+    status?: number
+    retryable: boolean
+  }
 }
 
-export interface ResolveResponse {
-  first_public_at: string | null
-  latest_version_at: string | null
-  publication_dates: PublicationDate[]
-  verified_sources: VerifiedSource[]
+// ── Search Recent ──
+
+export interface SearchRecentInput {
+  query: string
+  date_from?: string
+  date_to?: string
+  sources?: ("arxiv" | "biorxiv" | "pubmed")[]
+  max_results?: number
+}
+
+export interface SearchRecentResult {
+  title: string
   identifiers: Identifiers
-  title: string | null
-  status: "resolved" | "not_found" | "error"
-  error?: string
+  url?: string
+  pdf_url?: string
+  first_public_at?: string
+  year?: number
+  authors?: string[]
+  venue?: string
+  abstract?: string
+  source: "arxiv" | "biorxiv" | "pubmed"
+  date_evidence?: DateEvidence[]
+}
+
+export interface SearchRecentResponse {
+  query: string
+  parameters: Omit<SearchRecentInput, "query">
+  results: SearchRecentResult[]
+  source_statuses: SourceStatus[]
+  total_candidates: number
+  returned: number
 }

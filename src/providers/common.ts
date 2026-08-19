@@ -19,9 +19,12 @@ export function makePaper(input: Omit<ProviderPaper, "identifiers" | "abstract" 
     url: cleanText(input.url),
     pdf_url: cleanText(input.pdf_url),
     year: input.year,
+    first_public_at: input.first_public_at,
+    dates: input.dates,
     authors: input.authors?.map(cleanText).filter((value): value is string => Boolean(value)),
     venue: cleanText(input.venue),
     open_access: input.open_access,
+    journal: input.journal,
   }
 }
 

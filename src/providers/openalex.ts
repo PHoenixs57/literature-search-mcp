@@ -1,8 +1,16 @@
 import { cleanText } from "../normalize.js"
 import type { LiteratureProvider, ProviderPaper, SearchInput } from "../types.js"
 import { applyCommonFilters, keywordQuery, makePaper } from "./common.js"
+import { lookupJcrJournal } from "../jcr.js"
 
 const BASE = "https://api.openalex.org/works"
+
+/** One location's journal source (dehydrated in a works response). */
+interface OpenAlexSource {
+  display_name?: string
+  id?: string
+  issn_l?: string | null
+}
 
 interface OpenAlexWork {
   id?: string
@@ -12,8 +20,8 @@ interface OpenAlexWork {
   publication_year?: number
   abstract_inverted_index?: Record<string, number[]> | null
   authorships?: Array<{ author?: { display_name?: string } }>
-  primary_location?: { landing_page_url?: string; pdf_url?: string; source?: { display_name?: string } }
-  best_oa_location?: { landing_page_url?: string; pdf_url?: string; source?: { display_name?: string } }
+  primary_location?: { landing_page_url?: string; pdf_url?: string; source?: OpenAlexSource }
+  best_oa_location?: { landing_page_url?: string; pdf_url?: string; source?: OpenAlexSource }
   open_access?: { is_oa?: boolean; oa_url?: string }
 }
 
@@ -46,6 +54,7 @@ export function parseOpenAlex(data: OpenAlexResponse): ProviderPaper[] {
       authors: record.authorships?.map((authorship) => authorship.author?.display_name),
       venue: location?.source?.display_name,
       open_access: record.open_access?.is_oa,
+      journal: lookupJcrJournal(location?.source?.issn_l),
     })
   })
 }

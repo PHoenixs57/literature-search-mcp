@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser"
 import { HttpRequestError } from "../http.js"
-import { normalizeArxiv, toArray, yearFrom } from "../normalize.js"
+import { normalizeArxiv, toArray, yearFrom, fullDateFrom, dateFrom } from "../normalize.js"
 import type { LiteratureProvider, ProviderPaper, SearchInput } from "../types.js"
 import { applyCommonFilters, makePaper } from "./common.js"
 
@@ -32,6 +32,8 @@ export function parseArxivXml(xml: string): ProviderPaper[] {
         (link) => String(link["@title"] ?? "").toLowerCase() === "pdf" || String(link["@type"] ?? "").toLowerCase() === "application/pdf",
       )?.["@href"]
       const category = toArray(record.primary_category)[0] as XmlNode | undefined
+      const publishedRaw = stringValue(record.published)
+      const updatedRaw = stringValue(record.updated)
       return makePaper({
         source: "arxiv",
         source_id: arxiv ?? idUrl,
@@ -41,6 +43,7 @@ export function parseArxivXml(xml: string): ProviderPaper[] {
         url: idUrl || (arxiv ? `https://arxiv.org/abs/${arxiv}` : undefined),
         pdf_url: stringValue(pdf),
         year: yearFrom(record.published),
+        first_public_at: fullDateFrom(publishedRaw) ?? dateFrom(publishedRaw),
         authors: toArray(record.author).map((author) => stringValue((author as XmlNode | undefined)?.name)),
         venue: stringValue(category?.["@term"]) ?? "arXiv",
         open_access: true,

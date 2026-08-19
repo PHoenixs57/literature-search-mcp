@@ -11,7 +11,7 @@ import { createLiteratureServer } from "../src/server.js"
 import { LiteratureSearchService } from "../src/service.js"
 import type { LiteratureProvider } from "../src/types.js"
 
-test("MCP server registers exactly the six required tools", async () => {
+test("MCP server registers exactly the four required tools", async () => {
   const exactBoundaryAbstract = "a".repeat(3_000)
   const provider: LiteratureProvider = {
     id: "pubmed",
@@ -36,14 +36,7 @@ test("MCP server registers exactly the six required tools", async () => {
     const tools = await client.listTools()
     assert.deepEqual(
       tools.tools.map((tool) => tool.name).sort(),
-      [
-        "literature_get_fulltext",
-        "literature_resolve",
-        "literature_search",
-        "literature_search_enhanced",
-        "literature_search_recent",
-        "literature_sources",
-      ],
+      ["literature_get_fulltext", "literature_resolve_paper", "literature_search", "literature_sources"],
     )
     const searchTool = tools.tools.find((tool) => tool.name === "literature_search")
     assert.deepEqual(searchTool?.annotations, {
@@ -120,5 +113,44 @@ test("MCP literature_get_fulltext returns structured full text through the trans
     await client.close()
     await server.close()
     await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test("MCP literature_resolve_paper resolves arXiv dates from the API", async () => {
+  const arxivAtomXml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>http://arxiv.org/abs/2608.14824v1</id>
+    <title>A Parameter-Free Few-Shot Evaluation for Elephant Vocalisation Classification</title>
+    <summary>Test abstract for elephant vocalisation paper.</summary>
+    <published>2026-08-14T18:54:24Z</published>
+    <updated>2026-08-14T18:54:24Z</updated>
+    <author><name>Test Author</name></author>
+    <doi>10.1234/test.2608</doi>
+    <link href="http://arxiv.org/abs/2608.14824v1" rel="alternate" type="text/html"/>
+    <link href="http://arxiv.org/pdf/2608.14824v1" rel="related" title="pdf" type="application/pdf"/>
+  </entry>
+</feed>`
+  const service = new LiteratureSearchService({
+    http: new HttpClient({ fetch: async () => new Response(arxivAtomXml, { status: 200 }) }),
+  })
+  const server = createLiteratureServer({ service })
+  const client = new Client({ name: "test-client", version: "1.1.2" }, { capabilities: {} })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  try {
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
+    const result = await client.callTool({ name: "literature_resolve_paper", arguments: { arxiv_id: "2608.14824" } })
+    assert.equal(result.isError, undefined)
+    const content = result.structuredContent as { status?: string; title?: string; first_public_at?: string; identifiers?: Record<string, string> }
+    assert.equal(content.status, "resolved")
+    assert.equal(content.title, "A Parameter-Free Few-Shot Evaluation for Elephant Vocalisation Classification")
+    assert.equal(content.first_public_at, "2026-08-14T18:54:24Z")
+    assert.equal(content.identifiers?.arxiv, "2608.14824")
+
+    const noArgs = await client.callTool({ name: "literature_resolve_paper", arguments: {} })
+    assert.equal(noArgs.isError, true)
+  } finally {
+    await client.close()
+    await server.close()
   }
 })

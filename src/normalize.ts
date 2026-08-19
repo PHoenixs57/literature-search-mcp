@@ -102,6 +102,27 @@ export function yearFrom(value: unknown): number | undefined {
   return Number.isInteger(year) ? year : undefined
 }
 
+/** Extract an ISO 8601 date string (YYYY-MM-DD) from a value. */
+export function dateFrom(value: unknown): string | undefined {
+  const text = cleanText(value)
+  if (!text) return undefined
+  const match = text.match(/(\d{4}-\d{2}-\d{2})/)
+  return match ? match[1] : undefined
+}
+
+/** Extract a full ISO 8601 datetime string from a value. */
+export function fullDateFrom(value: unknown): string | undefined {
+  const text = cleanText(value)
+  if (!text) return undefined
+  // Accept formats like "2026-08-14T18:54:24Z" or "2026-08-14 18:54:24"
+  const match = text.match(/(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:Z|\.\d+Z)?)/)
+  if (match && match[1]) {
+    // Normalise to ISO 8601 with Z
+    return match[1].replace(" ", "T").replace(/(\.\d+)Z?$/, "Z")
+  }
+  return undefined
+}
+
 export function chooseUrl(ids: Identifiers, url?: string): string | undefined {
   if (url) return url
   if (ids.doi) return `https://doi.org/${ids.doi}`
